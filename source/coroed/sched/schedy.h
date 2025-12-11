@@ -16,3 +16,9 @@ void sched_wait();
 void sched_print_statistics();
 
 void sched_destroy();
+
+/**
+ * Отметить корутину как находящуюся в состоянии BLOCKED
+ * (используется SLEEP/EVENT и т.п. для обновления метрик).
+ */
+void sched_mark_blocked(struct task* task);

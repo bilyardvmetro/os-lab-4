@@ -4,6 +4,8 @@
 #include <stdbool.h>
 
 #include "task.h"
+#include "coroed/sched/schedy.h"
+
 
 void event_init(struct event* event) {
   atomic_store(&event->is_fired, false);
@@ -17,6 +19,7 @@ void event_wait(struct task* caller, struct event* event) {
   // его в а-ля BLOCKED состояние.
 
   while (!atomic_load(&event->is_fired)) {
+    sched_mark_blocked(caller);
     task_yield(caller);
   }
 }
