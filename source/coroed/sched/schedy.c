@@ -393,13 +393,13 @@ void task_exit(struct task* caller) {
 }
 
 void task_block(struct task* caller) {
-  metrics_on_state_change(caller, UTHREAD_BLOCKED);
+  metrics_on_state_change(caller, CORO_STATE_BLOCKED);
   sched_switch_to_scheduler(caller);
 }
 
 void task_unblock(struct task* task) {
   if (task->state == UTHREAD_BLOCKED) {
-    metrics_on_state_change(task, UTHREAD_RUNNABLE);
+    metrics_on_state_change(task, CORO_STATE_RUNNABLE);
   }
 }
 
