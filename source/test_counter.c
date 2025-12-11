@@ -60,5 +60,6 @@ void test_counter() {
 
   assert(atomic_load(&actual_count) == expected_count);
 
+  tasks_print_statistics();
   tasks_destroy();
 }

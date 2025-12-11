@@ -28,7 +28,7 @@ int main() {
   };
 
   for (struct test* test = tests; test->name != NULL; ++test) {
-    printf("Running test '%s'... ", test->name);
+    printf("Running test '%s'... \n", test->name);
     test->rountine();
     printf("Passed!\n");
   }
