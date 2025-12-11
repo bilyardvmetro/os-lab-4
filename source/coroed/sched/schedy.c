@@ -1,5 +1,6 @@
 #include "schedy.h"
 
+#include <stdatomic.h>
 #include <assert.h>
 #include <sched.h>
 #include <stdbool.h>
@@ -68,6 +69,8 @@ struct task {
 
     /** Отработала и может быть переиспользования. */
     UTHREAD_ZOMBIE,
+
+    UTHREAD_BLOCKED,   // спит или ждёт событие
   } state;  // Текущее состояние задачи
 
   /**
@@ -337,7 +340,7 @@ struct task* sched_acquire_next() {
       // Планирование round-robin
       next_task_index = (next_task_index + 1) % SCHED_THREADS_LIMIT;
 
-      if (task->thread != NULL && task->state == UTHREAD_RUNNABLE) {
+      if (task->thread != NULL && (task->state == UTHREAD_RUNNABLE || task->state == UTHREAD_BLOCKED)) {
         spinlock_unlock(&tasks_lock);
         return task;
       }
@@ -357,12 +360,14 @@ void sched_release(struct task* task) {
   if (task->state == UTHREAD_FINISHED) {
     // Отправляем задачу на кладбище, а могли бы
     // еще, например, разблокировать зависимые задачи.
+    metrics_on_state_change(task, CORO_STATE_ZOMBIE);
     uthread_reset(task->thread);
     task->state = UTHREAD_ZOMBIE;
   } else if (task->state == UTHREAD_RUNNING) {
+    metrics_on_state_change(task, CORO_STATE_RUNNABLE);
     task->state = UTHREAD_RUNNABLE;
-  } else /* if (task->state == UTHREAD_BLOCKED) */ {
-    assert(false && "Not implemented");
+  } else if (task->state == UTHREAD_BLOCKED) {
+//    assert(false && "Not implemented");
   }
   spinlock_unlock(&task->lock);
 }
@@ -385,6 +390,17 @@ void task_yield(struct task* caller) {
 void task_exit(struct task* caller) {
   sched_finish(caller);
   task_yield(caller);
+}
+
+void task_block(struct task* caller) {
+  metrics_on_state_change(caller, UTHREAD_BLOCKED);
+  sched_switch_to_scheduler(caller);
+}
+
+void task_unblock(struct task* task) {
+  if (task->state == UTHREAD_BLOCKED) {
+    metrics_on_state_change(task, UTHREAD_RUNNABLE);
+  }
 }
 
 void sched_mark_blocked(struct task* task) {
@@ -424,14 +440,6 @@ task_t sched_try_submit(void (*entry)(), void* argument) {
 
     // метрики: NEW/ZOMBIE -> RUNNABLE
     metrics_on_state_change(task, CORO_STATE_RUNNABLE);
-
-    if (task->state == UTHREAD_ZOMBIE) {
-      uthread_reset(task->thread);
-      uthread_set_entry(task->thread, entry);
-      uthread_set_arg_0(task->thread, task);
-      uthread_set_arg_1(task->thread, argument);
-      task->state = UTHREAD_RUNNABLE;
-    }
 
     spinlock_unlock(&task->lock);
     if (is_submitted) {
@@ -552,9 +560,9 @@ void sched_print_statistics() {
 
     struct coro_metrics* m = &g_metrics[i];
 
-    double running  = m->time_in_state[CORO_STATE_RUNNING];
-    double runnable = m->time_in_state[CORO_STATE_RUNNABLE];
-    double blocked  = m->time_in_state[CORO_STATE_BLOCKED];
+    double running  = m->time_in_state[CORO_STATE_RUNNING] / 1e6;
+    double runnable = m->time_in_state[CORO_STATE_RUNNABLE] / 1e6;
+    double blocked  = m->time_in_state[CORO_STATE_BLOCKED] / 1e6;
     double total    = running + runnable + blocked;
 
     // защита от деления на 0

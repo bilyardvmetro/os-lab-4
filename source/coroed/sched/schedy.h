@@ -1,6 +1,7 @@
 #pragma once
 
 #include "coroed/api/task.h"
+#include "coroed/api/event.h"
 #include "uthread.h"
 
 struct task;

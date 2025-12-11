@@ -29,7 +29,7 @@ void task_sleep(struct task* caller, uint64_t milliseconds) {
   const unsigned long long start = clock_now();
   while (clock_now() - start < milliseconds) {
     // В этот момент корутина логически BLOCKED (ждёт времени)
-    sched_mark_blocked(caller);
+//    sched_mark_blocked(caller);
     task_yield(caller);
   }
 }

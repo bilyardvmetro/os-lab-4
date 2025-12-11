@@ -20,6 +20,7 @@
  */
 struct event {
   atomic_bool is_fired;
+  struct task* waiting_task;
 };
 
 /**
